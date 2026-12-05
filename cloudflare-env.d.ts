@@ -1,0 +1,1 @@
+declare namespace Cloudflare { interface Env { DB?:D1Database; BUCKET?:R2Bucket; STRIPE_SECRET_KEY?:string; STRIPE_WEBHOOK_SECRET?:string; STRIPE_PRICE_ID?:string; OPERATOR_NAME?:string; OPERATOR_EMAIL?:string; } }

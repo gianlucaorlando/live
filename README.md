@@ -1,0 +1,54 @@
+# ONDA — Il mondo, da ascoltare
+
+Sito italiano full-stack per la rassegna audio, creato con React, Vinext e Cloudflare D1. Progetto Sites: `appgprj_6b13d421270c81919bfa979ebb3ac1f6`.
+
+## Funzioni disponibili
+
+- Rassegna dei titoli dei feed RSS di ANSA, Rai News, Corriere della Sera, la Repubblica, Il Sole 24 Ore e Il Post. Le fonti possono essere indisponibili o avere un feed non aggiornato: lo stato è visibile e le pubblicazioni conservano la data originale.
+- Filtro per data odierna (Europe/Rome), fonte, argomento e ricerca. Se nessuna fonte ha notizie odierne, il sito mostra esplicitamente le ultime disponibili. L'ordine è cronologico, la classificazione degli argomenti è automatica.
+- Lanci audio dei titoli e lettura integrale dei testi personali. La guida ONDA è originale e permette di provare la seconda modalità senza account.
+- Player con scaletta, pausa, traccia successiva/precedente, posizione e salti approssimativi di 15 secondi, volume, velocità e voci italiane del browser. Durate stimate. Nessuna API AI o chiave OpenAI richiesta.
+- Autenticazione ChatGPT gestita da Sites; registrazione del profilo, salvataggi e testi privati persistenti in D1. Limite 100 notizie salvate e 100 testi personali; ogni testo contiene 80–50.000 caratteri. Tutte le operazioni private verificano l'identità sul server.
+- Integrazione server Stripe Checkout per abbonamento mensile EUR, raccolta indirizzo di fatturazione e identificativo fiscale, gestione tramite Customer Portal, verifica HMAC dei webhook, riconciliazione dello stato da Stripe dopo il ritorno. I numeri della carta e il CVC non transitano nel database ONDA.
+
+## Avvio locale
+
+Node >=22.13 (qui è stato usato `/opt/homebrew/opt/node/bin/node`).
+
+```sh
+npm run install:ci
+npm run build
+node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_hot_silverclaw.sql
+npm run dev -- --hostname 127.0.0.1 --port 5173
+```
+
+La migrazione va applicata una sola volta sul database locale. Il preview locale supporta l'accesso simulato tramite `/signin-with-chatgpt?return_to=/`; produzione usa esclusivamente l'identità verificata da Sites. Il database locale e quello pubblicato sono separati.
+
+## Attivazione pagamenti
+
+Configurare nei segreti Sites i nomi documentati in `.env.example`, senza inserire credenziali nel codice:
+
+- `STRIPE_SECRET_KEY`: iniziare dalla modalità test.
+- `STRIPE_PRICE_ID`: un prezzo attivo ricorrente mensile in EUR. Il sito legge il prezzo effettivo da Stripe e non inventa un importo.
+- `STRIPE_WEBHOOK_SECRET`: firma per l'endpoint `/api/stripe/webhook`.
+- `OPERATOR_NAME` e `OPERATOR_EMAIL`: dati del gestore, da completare assieme all'informativa di servizio prima dell'apertura al pubblico.
+
+Con la configurazione incompleta, il sito disabilita gli abbonamenti e non raccoglie dati di carta. Configurare il Customer Portal in Stripe per gestione del metodo di pagamento e cancellazione. Eventi gestiti: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`.
+
+La pubblicazione iniziale è privata. I webhook esterni non possono attraversare l'accesso privato di Sites: prima dell'attivazione commerciale va definito l'accesso pubblico del sito. La pagina account riconcilia comunque lo stato interrogando Stripe con l'identità autenticata. Non considerare il solo parametro `checkout=success` come prova di pagamento. Testare checkout, rinnovi, pagamenti falliti e cancellazione in Stripe test prima dell'utilizzo reale.
+
+In questa anteprima le funzioni di ascolto e libreria sono gratuite; Plus è un flusso di abbonamento predisposto, senza funzionalità premium esclusive. La politica commerciale e gli eventuali limiti dei piani sono da definire con il proprietario prima di attivare il prezzo.
+
+## Fonti e lettura integrale
+
+I feed pubblici non sono accordi di partnership né licenze per riprodurre commercialmente gli articoli. ONDA legge solo i titoli nei lanci e rinvia alle pagine degli editori. Non scarica pagine protette e non aggira paywall. La lettura completa degli articoli delle testate richiede contenuti e autorizzazioni appropriate; attualmente è disponibile per testi personali autorizzati e guida originale. I testi personali non vengono inviati a un generatore AI. Le voci del browser possono essere locali o fornite dal sistema; disponibilità, eventuale elaborazione remota e ascolto a schermo bloccato dipendono dal dispositivo.
+
+Riferimenti verificati durante l'implementazione:
+- [RSS ANSA](https://www.ansa.it/sito/static/ansa_rss.html)
+- [RSS Rai News](https://www.rainews.it/rss)
+- [Stripe Checkout](https://docs.stripe.com/api/checkout/sessions/create)
+- [Firma webhook Stripe](https://docs.stripe.com/events/manage-webhook-endpoints#signature-errors)
+
+## Verifiche
+
+Compilazione produzione, TypeScript, preview desktop e mobile, registrazione locale, persistenza testi e salvataggi, avvio SpeechSynthesis con voci italiane, assenza di overflow orizzontale a 390 px, accesso anonimo negato alla libreria, richieste da origini diverse negate, pagamenti senza segreti disabilitati e webhook non firmati rifiutati. I pagamenti reali non sono stati eseguiti: manca la configurazione del conto Stripe.

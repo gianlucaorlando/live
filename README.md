@@ -2,6 +2,10 @@
 
 Sito italiano full-stack per la rassegna audio, creato con React, Vinext e Cloudflare D1. Progetto Sites: `appgprj_6b13d421270c81919bfa979ebb3ac1f6`.
 
+## Design Pulse
+
+Navigazione compatta a icone, area di ascolto ad alto contrasto, accento `#d9ff65`, raggio di riferimento 19 px e player flottante. Layout verificato da 320 a 1440 px, con supporto per aspetto scuro e movimento ridotto. Account, libreria, feed e integrazione Stripe mantengono il comportamento esistente.
+
 ## Funzioni disponibili
 
 - Rassegna dei titoli dei feed RSS di ANSA, Rai News, Corriere della Sera, la Repubblica, Il Sole 24 Ore e Il Post. Le fonti possono essere indisponibili o avere un feed non aggiornato: lo stato è visibile e le pubblicazioni conservano la data originale.

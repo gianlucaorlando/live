@@ -271,7 +271,16 @@ dialog::backdrop { background: #10192799; backdrop-filter: blur(7px); }
 .speed-options { display: flex; gap: 8px; margin: 0 0 26px; }
 .speed-options button { flex: 1; background: var(--soft); color: var(--muted); border: 1px solid var(--line); border-radius: 10px; padding: 12px 0; font-size: 13px; }
 .speed-options button.chosen { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 650; }
-.voice-label select { appearance: auto; }
+.voice-select-wrap { display: block; position: relative; }
+.voice-label .voice-select-wrap select { appearance: none; padding-right: 40px; }
+.voice-select-wrap > svg { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); }
+.voice-preview-card { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.voice-preview-card > div { flex: 1 1 180px; min-width: 0; }
+.voice-preview-card strong { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.voice-preview-card p, .voice-preview-hint { color: var(--muted); font-size: 14px; line-height: 1.65; }
+.voice-preview-card p { margin: 5px 0 0; }
+.voice-preview-card .small-button { flex: 0 0 auto; font-size: 14px; }
+.voice-preview-hint { margin: 12px 0; }
 .legal-copy { margin: 21px 0 28px; }
 .legal-copy h3 { color: var(--ink); font-size: 14px; margin: 23px 0 10px; }
 .legal-copy p { font-size: 13px; color: var(--muted); line-height: 1.95; }

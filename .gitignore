@@ -48,3 +48,6 @@ yarn-error.log*
 /.playwright-cli/
 /output/
 !.env.example
+
+# Local OpenAI key destination selected by owner
+/pd

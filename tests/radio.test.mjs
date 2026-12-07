@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveRadioText} from '../app/lib/radio-content.ts';
+import {resolveRadioText,radioAudioResponse,hasPrivateRadioConsent} from '../app/lib/radio-content.ts';
 import {synthesizeRadio,pcmToWav,RADIO_MODEL} from '../app/lib/radio-speech.ts';
 import {createRadioPlayer} from '../app/lib/radio-player.ts';
 import {GUIDE} from '../app/lib/news.ts';
@@ -66,4 +66,42 @@ test('prefetched audio is reused and a completed track ends exactly once',async(
 });
 test('a browser autoplay block keeps the audio ready for an explicit resume',async()=>{
  const h=harness(async()=>new Blob(['audio']));let first=true;h.audio.play=()=>{if(first){first=false;return Promise.reject(new DOMException('Gesture required','NotAllowedError'))}h.audio.plays++;return Promise.resolve()};h.player.play('Notizia.',{kind:'headline',id:'one'});await flush();assert.equal(h.events.blocked,1);assert.equal(h.events.errors,0);assert.equal(h.player.active,true);h.player.resume();await flush();assert.equal(h.audio.plays,1);h.player.clear();
+});
+
+test('private consent belongs only to the configured verified ChatGPT identity',()=>{
+ assert.equal(hasPrivateRadioConsent('Owner@Example.test',false,' owner@example.test '),true);
+ assert.equal(hasPrivateRadioConsent('other@example.test',false,'owner@example.test'),false);
+ assert.equal(hasPrivateRadioConsent('owner@example.test',true,'owner@example.test'),false);
+ assert.equal(hasPrivateRadioConsent(null,false,'owner@example.test'),false);
+ assert.equal(hasPrivateRadioConsent('owner@example.test',false,''),false);
+});
+test('private radio resolves owned server text and requires both consent and reading entitlement',async()=>{
+ const article={...news,id:'private-one',source:'La tua libreria',full:true,text:'Questo è un testo sintetico di prova, usato solo nei test della lettura privata.'};
+ let reads=0;
+ const own={...lookup,privateConsent:true,allowFull:true,personal:async id=>{reads++;return id===article.id?article:null}};
+ const part=await resolveRadioText({kind:'personal',id:article.id,text:'Testo contraffatto dal client'},own);
+ assert.equal(part.scope,'private');assert.ok(part.text.includes(article.text));assert.ok(!part.text.includes('contraffatto'));
+ reads=0;await assert.rejects(()=>resolveRadioText({kind:'personal',id:article.id},{...own,allowFull:false}),e=>e.code==='full_access_required');assert.equal(reads,0);
+ await assert.rejects(()=>resolveRadioText({kind:'personal',id:'other-user-article'},own),e=>e.status===404);
+});
+test('long private readings preserve the full text across bounded chunks',async()=>{
+ const article={...news,id:'long-private',source:'La tua libreria',full:true,text:'Una frase italiana di prova per verificare la lettura completa. '.repeat(100)};
+ const own={...lookup,privateConsent:true,allowFull:true,personal:async()=>article};let offset=0,reconstructed='',chunks=0;
+ const expected='La tua libreria.\n\nLe notizie di oggi.\n\n'+article.text.trim();
+ while(offset<expected.length){const part=await resolveRadioText({kind:'personal',id:article.id,offset},own);assert.ok(part.text.length<=1600);reconstructed+=part.text;offset=part.end;chunks++}
+ assert.equal(reconstructed,expected);assert.ok(chunks>1);
+});
+test('private audio cache cannot cross users or bypass revoked consent and plan checks',async()=>{
+ const article={...news,id:'cache-private-a',source:'La tua libreria',full:true,text:'Contenuto sintetico identico per due utenti fittizi, senza dati personali.'};
+ const body={kind:'personal',id:article.id};let generations=0;
+ const generate=async()=>{generations++;return {audio:new Uint8Array([1,2,3,4]),transcript:'fixture'}};
+ const own={...lookup,privateConsent:true,allowFull:true,personal:async()=>article};
+ const request=()=>new Request('https://onda-test.example/api/audio',{method:'POST'});
+ await radioAudioResponse(request(),body,'cache-owner-a','test-key',own,generate);assert.equal(generations,1);
+ await assert.rejects(()=>radioAudioResponse(request(),body,'cache-owner-b','test-key',{...own,personal:async()=>null},generate),e=>e.status===404);assert.equal(generations,1);
+ const second={...article,id:'cache-private-b'};
+ await radioAudioResponse(request(),{...body,id:second.id},'cache-owner-b','test-key',{...own,personal:async()=>second},generate);assert.equal(generations,2);
+ await radioAudioResponse(request(),body,'cache-owner-a','test-key',own,generate);assert.equal(generations,2);
+ await assert.rejects(()=>radioAudioResponse(request(),body,'cache-owner-a','test-key',{...own,privateConsent:false},generate),e=>e.code==='private_processing_not_enabled');
+ await assert.rejects(()=>radioAudioResponse(request(),body,'cache-owner-a','test-key',{...own,allowFull:false},generate),e=>e.code==='full_access_required');assert.equal(generations,2);
 });

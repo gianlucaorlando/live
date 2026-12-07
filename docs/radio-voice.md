@@ -4,13 +4,13 @@ La rassegna dei titoli pubblici usa una voce italiana generata con IA in stile n
 
 ## Stato e privacy
 
-Sono abilitati i titoli dei feed, la guida originale ONDA e l’anteprima. I testi della libreria privata sono esclusi sul server prima di qualunque lettura o invio al provider e continuano a usare la sintesi del dispositivo. L’eventuale invio di testi personali richiede un consenso specifico separato.
+Sono abilitati i titoli dei feed, la guida originale ONDA e l’anteprima. Il proprietario ha autorizzato esplicitamente l’invio dei testi della propria libreria privata a OpenAI. Il consenso è configurato sul server per la sua identità ChatGPT verificata; non viene esteso automaticamente ad altre identità. Per i testi privati sono controllati consenso, diritto alla lettura e appartenenza del record all’utente autenticato prima di generare o recuperare audio dalla cache.
 
-Le richieste audio richiedono identità autenticata e origine corrispondente al sito. Il testo da leggere viene risolto sul server: un parametro `text` fornito dal browser non viene utilizzato. La chiave OpenAI è un segreto server e non viene inviata al browser. Il provider riceve soltanto il testo pubblico da leggere e un identificativo di sicurezza ottenuto dall’hash dell’ID utente, senza email o nome del profilo.
+Le richieste audio richiedono identità autenticata e origine corrispondente al sito. Il testo da leggere viene risolto sul server: un parametro `text` fornito dal browser non viene utilizzato. La chiave OpenAI è un segreto server e non viene inviata al browser. Il provider riceve il testo da leggere, inclusi i testi privati solo per l’account autorizzato, e un identificativo di sicurezza ottenuto dall’hash dell’ID utente, senza email o nome del profilo.
 
 ## Configurazione
 
-Impostare tramite i segreti Sites `OPENAI_API_KEY` e `ONDA_RADIO_ENABLED=true`. La chiave locale approvata dall’utente rimane nel file escluso da Git; non va copiata nel sorgente, negli archivi di pubblicazione o in GitHub.
+Impostare tramite i segreti Sites `OPENAI_API_KEY`, `ONDA_RADIO_ENABLED=true` e, per il consenso specifico già ricevuto, `ONDA_RADIO_PRIVATE_CONSENT_EMAIL`. Quest’ultimo valore server identifica l’account ChatGPT verificato del titolare e non deve essere ricavato da un parametro del client o da un indirizzo di contatto non verificato. La chiave locale approvata dall’utente rimane nel file escluso da Git; non va copiata nel sorgente, negli archivi di pubblicazione o in GitHub.
 
 ## Lettore
 
@@ -22,7 +22,7 @@ Se la voce radio fallisce, il player indica il problema e può proseguire con un
 
 ## Verifiche
 
-Campione reale generato con chiave autorizzata; disponibilità del modello verificata. Test automatici coprono risoluzione dei titoli, rifiuto dei testi privati, framing WAV, completamento e annullamento della generazione, pause durante il caricamento, cambio traccia, riuso dell’audio e restrizioni autoplay. I test di controlli nel browser possono usare un audio pubblico di prova senza contattare nuovamente OpenAI.
+Campione reale generato con chiave autorizzata; disponibilità del modello verificata. Test automatici coprono risoluzione dei titoli, rifiuto delle richieste private senza consenso o senza diritto di lettura, isolamento della cache fra utenti, lettura completa di testi lunghi, framing WAV, completamento e annullamento della generazione, pause durante il caricamento, cambio traccia, riuso dell’audio e restrizioni autoplay. I test di controlli nel browser possono usare un audio pubblico di prova senza contattare nuovamente OpenAI.
 
 ## Riferimenti
 
@@ -30,3 +30,5 @@ Campione reale generato con chiave autorizzata; disponibilità del modello verif
 - [Realtime WebSockets](https://developers.openai.com/api/docs/guides/voice-websockets?api=realtime)
 - [Modello GPT-Realtime-2.1 mini](https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini)
 - [Dismissioni dei precedenti modelli TTS](https://developers.openai.com/api/docs/deprecations)
+
+Il consenso è stato fornito esplicitamente dal proprietario in chat il giorno 8 dicembre 2026. Per interrompere l’invio durante l’ascolto si può selezionare una voce del dispositivo. Per revocare l’abilitazione dell’account va rimosso il valore server `ONDA_RADIO_PRIVATE_CONSENT_EMAIL` e pubblicata la nuova configurazione. Il consenso non autorizza la lettura di record appartenenti ad altri utenti e non sostituisce i controlli ONDA Plus della versione con abbonamenti.

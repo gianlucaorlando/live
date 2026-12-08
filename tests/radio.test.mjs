@@ -32,7 +32,7 @@ class FakeSocket{
 }
 test('Realtime audio is framed as playable PCM WAV and only completed responses succeed',async()=>{
  const socket=new FakeSocket();const task=synthesizeRadio('Buongiorno.','test-only-secret','test-user',new AbortController().signal,()=>socket);
- await flush();assert.equal(socket.sent[0].session.audio.output.voice,'cedar');assert.equal(socket.sent[1].type,'response.create');
+ await flush();assert.equal(socket.sent[0].session.audio.output.voice,'marin');assert.equal(socket.sent[1].type,'response.create');
  assert.ok(!JSON.stringify(socket.sent).includes('test-only-secret'));
  socket.emit({type:'response.output_audio.delta',delta:Buffer.from([1,0,2,0]).toString('base64')});socket.emit({type:'response.output_audio_transcript.done',transcript:'Buongiorno.'});socket.emit({type:'response.done',response:{status:'completed'}});
  const result=await task;assert.equal(Buffer.from(result.audio.subarray(0,4)).toString(),'RIFF');assert.equal(new DataView(result.audio.buffer).getUint32(40,true),4);assert.equal(result.transcript,'Buongiorno.');assert.equal(socket.closed,true);
@@ -104,4 +104,31 @@ test('private audio cache cannot cross users or bypass revoked consent and plan 
  await radioAudioResponse(request(),body,'cache-owner-a','test-key',own,generate);assert.equal(generations,2);
  await assert.rejects(()=>radioAudioResponse(request(),body,'cache-owner-a','test-key',{...own,privateConsent:false},generate),e=>e.code==='private_processing_not_enabled');
  await assert.rejects(()=>radioAudioResponse(request(),body,'cache-owner-a','test-key',{...own,allowFull:false},generate),e=>e.code==='full_access_required');assert.equal(generations,2);
+});
+
+
+test('classic voice selection reaches both Realtime instructions and audio output',async()=>{
+ const socket=new FakeSocket();const task=synthesizeRadio('Notizia di prova.','test-key','voice-user',new AbortController().signal,()=>socket,'cedar');
+ await flush();assert.equal(socket.sent[0].session.audio.output.voice,'cedar');assert.ok(!socket.sent[0].session.instructions.includes('femminile'));
+ socket.emit({type:'response.output_audio.delta',delta:'AAAA'});socket.emit({type:'response.done',response:{status:'completed'}});await task;
+ await assert.rejects(()=>synthesizeRadio('Notizia.','test-key','voice-user',new AbortController().signal,()=>{throw Error('must not connect')},'unknown'),e=>e.code==='invalid_voice');
+});
+test('server validates voice and separates generated audio caches for the two timbres',async()=>{
+ const voices=[];const generate=async(text,key,id,signal,connect,voice)=>{voices.push(voice);return {audio:new Uint8Array([voices.length,0]),transcript:text}};
+ const body={kind:'headline',id:'n1'},req=()=>new Request('https://voice-test.example/api/audio',{method:'POST'});
+ await assert.rejects(()=>radioAudioResponse(req(),{...body,voice:'unknown'},'voice-cache-user','test-key',lookup,generate),e=>e.code==='invalid_voice');assert.equal(voices.length,0);
+ const female=await radioAudioResponse(req(),body,'voice-cache-user','test-key',lookup,generate);assert.equal(new Uint8Array(await female.arrayBuffer())[0],1);
+ const classic=await radioAudioResponse(req(),{...body,voice:'cedar'},'voice-cache-user','test-key',lookup,generate);assert.equal(new Uint8Array(await classic.arrayBuffer())[0],2);
+ await radioAudioResponse(req(),{...body,voice:'marin'},'voice-cache-user','test-key',lookup,generate);assert.deepEqual(voices,['marin','cedar']);
+});
+test('player cache preserves the selected voice when replaying and switching',async()=>{
+ const voices=[];const h=harness(async context=>{voices.push(context.voice);return new Blob(['audio'])});
+ h.player.play('Voce di prova.',{kind:'headline',id:'voice-one',voice:'marin'});await flush();
+ h.player.play('Voce di prova.',{kind:'headline',id:'voice-one',voice:'cedar'});await flush();
+ h.player.play('Voce di prova.',{kind:'headline',id:'voice-one',voice:'marin'});await flush();
+ assert.deepEqual(voices,['marin','cedar']);assert.equal(h.audio.plays,3);h.player.clear();
+});
+test('each radio preview loads its own static voice sample without API generation',async()=>{
+ const original=globalThis.fetch,urls=[];globalThis.fetch=async url=>{urls.push(url);return new Response(new Blob(['audio']))};
+ const h=harness();try{h.player.play('Anteprima.',{kind:'preview',voice:'marin'});await flush();h.player.play('Anteprima.',{kind:'preview',voice:'cedar'});await flush();assert.deepEqual(urls,['/audio/onda-radio-femminile-preview.wav','/audio/onda-radio-preview.wav'])}finally{h.player.clear();globalThis.fetch=original}
 });

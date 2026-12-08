@@ -1,16 +1,16 @@
 import {speechChunkEnd} from './speech.ts';
-import {RADIO_CHUNK_LIMIT,type RadioContext} from './radio-shared.ts';
+import {RADIO_CHUNK_LIMIT,RADIO_DEFAULT_VOICE,RADIO_VOICES,type RadioContext} from './radio-shared.ts';
 type AudioLike=Pick<HTMLAudioElement,'src'|'currentTime'|'duration'|'volume'|'playbackRate'|'onended'|'ontimeupdate'|'onerror'|'pause'|'play'>;
 type Hooks={progress:(offset:number)=>void;ended:()=>void;error:(error?:any)=>void;waiting:(value:boolean)=>void;blocked:()=>void;started?:()=>void};
 type Dependencies={audio?:()=>AudioLike;request?:(context:RadioContext,start:number,end:number,signal:AbortSignal)=>Promise<Blob>;createURL?:(blob:Blob)=>string;revokeURL?:(url:string)=>void};
 export function createRadioPlayer(hooks:Hooks,deps:Dependencies={}){
  const makeAudio=deps.audio||(()=>new Audio()),makeURL=deps.createURL||URL.createObjectURL,revoke=deps.revokeURL||URL.revokeObjectURL;
- const request=deps.request||(async(context,start,end,signal)=>{const response=context.kind==='preview'?await fetch('/audio/onda-radio-preview.wav',{signal}):await fetch('/api/audio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...context,offset:start,end}),signal});if(!response.ok){const data:any=await response.json().catch(()=>({}));const error:any=new Error('radio_unavailable');error.status=response.status;error.code=data.code;throw error;}return response.blob()});
+ const request=deps.request||(async(context,start,end,signal)=>{const response=context.kind==='preview'?await fetch(RADIO_VOICES[context.voice||RADIO_DEFAULT_VOICE].preview,{signal}):await fetch('/api/audio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...context,offset:start,end}),signal});if(!response.ok){const data:any=await response.json().catch(()=>({}));const error:any=new Error('radio_unavailable');error.status=response.status;error.code=data.code;throw error;}return response.blob()});
  const cache=new Map<string,Blob>(),inflight=new Map<string,{promise:Promise<Blob>;signal:AbortSignal}>();let cacheBytes=0;
  let audio:AudioLike|null=null,url='',generation=0,rate=1,volume=1,warmController:AbortController|null=null;
  type Run={token:number;text:string;context:RadioContext;offset:number;paused:boolean;ready:boolean;controller:AbortController};
  let run:Run|null=null;
- const cacheKey=(text:string,context:RadioContext,start:number,end:number)=>JSON.stringify([context.kind,context.id,text,start,end]);
+ const cacheKey=(text:string,context:RadioContext,start:number,end:number)=>JSON.stringify([context.kind,context.id,context.voice||RADIO_DEFAULT_VOICE,text,start,end]);
  function load(text:string,context:RadioContext,start:number,end:number,signal:AbortSignal){
   const key=cacheKey(text,context,start,end),hit=cache.get(key);if(hit)return Promise.resolve(hit);
   const current=inflight.get(key);if(current&&!current.signal.aborted)return current.promise;

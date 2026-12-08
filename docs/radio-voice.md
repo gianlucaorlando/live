@@ -1,6 +1,6 @@
 # Voce ONDA Radio
 
-La rassegna dei titoli pubblici usa una voce italiana generata con IA in stile notiziario: tono caldo, chiaro e sobrio, con pause alla punteggiatura. Il modello è `gpt-realtime-2.1-mini`, voce `cedar`, tramite Realtime API sul server Cloudflare. Non usa i modelli Speech API in dismissione a gennaio 2027.
+La rassegna dei titoli pubblici usa una voce italiana generata con IA in stile notiziario: tono caldo, chiaro e sobrio, con pause alla punteggiatura. Il modello è `gpt-realtime-2.1-mini`, voce femminile `marin` come scelta iniziale e voce classica `cedar` selezionabile, tramite Realtime API sul server Cloudflare. Non usa i modelli Speech API in dismissione a gennaio 2027.
 
 ## Stato e privacy
 
@@ -14,9 +14,9 @@ Impostare tramite i segreti Sites `OPENAI_API_KEY`, `ONDA_RADIO_ENABLED=true` e,
 
 ## Lettore
 
-ONDA Radio è la scelta iniziale; le preferenze precedenti della voce del dispositivo restano disponibili. Il lettore conserva pausa, ripresa, salti approssimativi di 15 secondi, volume e velocità. Le letture sono suddivise alla fine delle frasi entro 1.600 caratteri; la frase successiva e la notizia successiva vengono precaricate quando consentito. La pausa fra due articoli resta di due secondi e può essere sospesa con Pausa.
+ONDA Radio · femminile è la scelta iniziale per chi usa il motore radio; la voce classica rimane selezionabile. La scelta viene conservata sul dispositivo, e la voce fa parte delle chiavi di cache del browser e del server per evitare il riuso della timbrica sbagliata. Sono accettate solo le due voci previste; le preferenze precedenti della voce del dispositivo restano disponibili. Il lettore conserva pausa, ripresa, salti approssimativi di 15 secondi, volume e velocità. Le letture sono suddivise alla fine delle frasi entro 1.600 caratteri; la frase successiva e la notizia successiva vengono precaricate quando consentito. La pausa fra due articoli resta di due secondi e può essere sospesa con Pausa.
 
-L’anteprima riusa un campione originale generato con lo stesso modello e la stessa voce, senza nuove richieste al provider. L’anteprima interrompe la rassegna e la lascia in pausa. Il browser conserva in memoria fino a 10 MiB di audio; il server usa una cache volatile di massimo 12 MiB e un’ora. I limiti per isolamento di runtime sono 2 generazioni simultanee e 18 al minuto per utente. Non sono limiti di spesa giornalieri garantiti: l’API billing resta gestita nel progetto OpenAI.
+Ogni anteprima riusa un campione originale generato con lo stesso modello e la voce selezionata, senza nuove richieste al provider. L’anteprima interrompe la rassegna e la lascia in pausa. Il browser conserva in memoria fino a 10 MiB di audio; il server usa una cache volatile di massimo 12 MiB e un’ora. I limiti per isolamento di runtime sono 2 generazioni simultanee e 18 al minuto per utente. Non sono limiti di spesa giornalieri garantiti: l’API billing resta gestita nel progetto OpenAI.
 
 Se la voce radio fallisce, il player indica il problema e può proseguire con una voce del dispositivo; gli errori di autenticazione e autorizzazione non attivano questa sostituzione. Se il browser richiede un secondo gesto per avviare audio asincrono, l’audio resta pronto e viene richiesto di premere nuovamente Play.
 

@@ -1,6 +1,6 @@
 import {GUIDE,type Article} from './news.ts';
 import {articleSpeech,speechChunkEnd} from './speech.ts';
-import {RADIO_PREVIEW,RADIO_CHUNK_LIMIT,type RadioContext} from './radio-shared.ts';
+import {RADIO_PREVIEW,RADIO_CHUNK_LIMIT,RADIO_DEFAULT_VOICE,isRadioVoice,type RadioContext} from './radio-shared.ts';
 import {RadioError,synthesizeRadio} from './radio-speech.ts';
 export type RadioLookup={news:()=>Promise<Article[]>;privateConsent?:boolean;allowFull?:boolean;personal?:(id:string)=>Promise<Article|null>};
 export function hasPrivateRadioConsent(verifiedEmail:string|null|undefined,usingSocialIdentity:boolean,approvedEmail:string|undefined){const approved=approvedEmail?.trim().toLowerCase();return !!approved&&!usingSocialIdentity&&verifiedEmail?.trim().toLowerCase()===approved}
@@ -24,9 +24,11 @@ const meters=new Map<string,{requests:number[];active:number}>();
 let cacheBytes=0;
 const MAX_CACHE_BYTES=12*1024*1024;
 export async function radioAudioResponse(request:Request,body:RadioContext&{offset?:number;end?:number},userId:string,key:string,lookup:RadioLookup,generate:typeof synthesizeRadio=synthesizeRadio){
+ const voice=body.voice===undefined?RADIO_DEFAULT_VOICE:body.voice;
+ if(!isRadioVoice(voice))throw new RadioError('invalid_voice',400);
  const part=await resolveRadioText(body,lookup);
  const digest=async(value:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),n=>n.toString(16).padStart(2,'0')).join('');
- const hash=await digest('onda-radio-v1:'+part.text),scope=part.scope==='private'?'user:'+userId:'public',cacheKey=scope+':'+hash;
+ const hash=await digest('onda-radio-v2:'+voice+':'+part.text),scope=part.scope==='private'?'user:'+userId:'public',cacheKey=scope+':'+hash;
  let hit=cache.get(cacheKey);
  if(hit&&Date.now()-hit.at>3600000){cache.delete(cacheKey);cacheBytes-=hit.audio.length;hit=undefined}
  let audio=hit?.audio;
@@ -38,7 +40,7 @@ export async function radioAudioResponse(request:Request,body:RadioContext&{offs
    if(meter.active>=2||meter.requests.length>=18)throw new RadioError('rate_limit',429);
    meter.requests.push(Date.now());meter.active++;meters.set(userId,meter);
    if(meters.size>200){const first=meters.keys().next().value;if(first&&first!==userId)meters.delete(first)}
-   task=(async()=>{try{const result=await generate(part.text,key,await digest(userId),request.signal);if(result.audio.length<=MAX_CACHE_BYTES){const old=cache.get(cacheKey);if(old)cacheBytes-=old.audio.length;cache.set(cacheKey,{audio:result.audio,at:Date.now()});cacheBytes+=result.audio.length;while(cacheBytes>MAX_CACHE_BYTES&&cache.size){const first=cache.keys().next().value!;cacheBytes-=cache.get(first)!.audio.length;cache.delete(first)}}return result}finally{meter.active--;pending.delete(pendingKey)}})();pending.set(pendingKey,task);
+   task=(async()=>{try{const result=await generate(part.text,key,await digest(userId),request.signal,undefined,voice);if(result.audio.length<=MAX_CACHE_BYTES){const old=cache.get(cacheKey);if(old)cacheBytes-=old.audio.length;cache.set(cacheKey,{audio:result.audio,at:Date.now()});cacheBytes+=result.audio.length;while(cacheBytes>MAX_CACHE_BYTES&&cache.size){const first=cache.keys().next().value!;cacheBytes-=cache.get(first)!.audio.length;cache.delete(first)}}return result}finally{meter.active--;pending.delete(pendingKey)}})();pending.set(pendingKey,task);
   }
   audio=(await task).audio;
  }

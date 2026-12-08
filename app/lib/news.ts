@@ -1,4 +1,4 @@
-export type Article = { id:string; title:string; source:string; category:string; url:string; published:string; text?:string; full?:boolean };
+export type Article = { id:string; title:string; source:string; category:string; url:string; published:string; text?:string; full?:boolean; locked?:boolean };
 export const SOURCES = [
  {name:'ANSA',url:'https://www.ansa.it/sito/ansait_rss.xml',home:'https://www.ansa.it',color:'#006c45'},
  {name:'Rai News',url:'https://www.rainews.it/rss/tutti',home:'https://www.rainews.it',color:'#2464ce'},

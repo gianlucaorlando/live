@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {encode} from '@auth/core/jwt';
 import {socialAuthOptions,socialAuthConfig,socialUserId,getSocialUser,handleSocialAuth,contactEmail} from '../app/lib/social-auth.ts';
 const origin='https://onda-auth-test.example';
-const env={AUTH_SOCIAL_ENABLED:'true',AUTH_URL:origin,AUTH_SECRET:'test-only-not-a-real-secret-0123456789',AUTH_GOOGLE_ID:'test-google',AUTH_GOOGLE_SECRET:'test-google-secret',AUTH_FACEBOOK_ID:'test-facebook',AUTH_FACEBOOK_SECRET:'test-facebook-secret',AUTH_TIKTOK_ID:'test-tiktok',AUTH_TIKTOK_SECRET:'test-tiktok-secret'};
+const env={AUTH_SOCIAL_ENABLED:'true',AUTH_URL:origin,AUTH_SECRET:'test-only-not-a-real-secret-0123456789',AUTH_GOOGLE_ID:'test-google',AUTH_GOOGLE_SECRET:'test-google-secret',AUTH_FACEBOOK_ID:'test-facebook',AUTH_FACEBOOK_SECRET:'test-facebook-secret'};
 const cookieName='__Secure-authjs.session-token';
 const req=(path,init={})=>new Request(origin+'/api/auth/'+path,init);
 const cookies=r=>r.headers.getSetCookie().map(s=>s.split(';')[0]).join('; ');
@@ -14,7 +14,8 @@ test('only configured and explicitly enabled providers become available; options
  assert.equal(socialAuthOptions(env).find(p=>p.id==='apple').enabled,false);
  const response=await handleSocialAuth(req('options'),env);const text=await response.text();
  assert.ok(!text.includes('test-google-secret')&&!text.includes('AUTH_SECRET'));
- assert.equal(JSON.parse(text).instagram.enabled,false);
+ assert.deepEqual(JSON.parse(text).providers.map(p=>p.id),['google','apple','facebook']);
+ assert.deepEqual(socialAuthOptions({...env,AUTH_TIKTOK_ID:'unused',AUTH_TIKTOK_SECRET:'unused'}).map(p=>p.id),['google','apple','facebook']);
  assert.equal((await handleSocialAuth(req('signin/google'),{})).status,503);
  assert.equal((await handleSocialAuth(new Request('https://other.example/api/auth/csrf'),env)).status,503);
 });
@@ -25,8 +26,9 @@ test('provider subjects have stable distinct identities and never link through e
  const a=await jwt({token:{email:'same@example.com'},account:{provider:'google',providerAccountId:'123'},user:{name:'Lettore',email:'same@example.com'}});
  const b=await jwt({token:{email:'same@example.com'},account:{provider:'facebook',providerAccountId:'123'},user:{name:'Lettore',email:'same@example.com'}});
  assert.notEqual(a.sub,b.sub);
- const tiktok=await jwt({token:{},account:{provider:'tiktok',providerAccountId:'123'},user:{name:'Lettore',email:'a-username'}});
- assert.equal(tiktok.email,null);
+ const apple=await jwt({token:{},account:{provider:'apple',providerAccountId:'123'},user:{name:'Lettore',email:undefined}});
+ assert.equal(apple.email,null);
+ await assert.rejects(()=>socialUserId('tiktok','123'));
  await assert.rejects(()=>socialUserId('instagram','123'));
 });
 test('API accepts encrypted valid sessions and rejects forged, expired, disabled or malformed sessions',async()=>{
@@ -40,6 +42,8 @@ test('API accepts encrypted valid sessions and rejects forged, expired, disabled
  assert.equal(await getSocialUser(request(encoded),{...env,AUTH_SOCIAL_ENABLED:'false'}),null);
  const invalid=await encode({token:{...token,sub:'victim-chatgpt-id'},secret:env.AUTH_SECRET,salt:cookieName,maxAge:3600});
  assert.equal(await getSocialUser(request(invalid),env),null);
+ const removed=await encode({token:{...token,provider:'tiktok'},secret:env.AUTH_SECRET,salt:cookieName,maxAge:3600});
+ assert.equal(await getSocialUser(request(removed),env),null);
 });
 test('sign-in requires CSRF and generates provider state; forged callback cannot create a session',async()=>{
  const missing=await handleSocialAuth(req('signin/facebook',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'callbackUrl=%2F'}),env);
@@ -53,7 +57,7 @@ test('sign-in requires CSRF and generates provider state; forged callback cannot
  assert.equal(new URL(callback.headers.get('location')).origin,origin);
  assert.equal(await getSocialUser(req('session',{headers:{cookie:cookies(callback)}}),env),null);
 });
-test('redirects stay on the site and TikTok contact email is validated separately',async()=>{
+test('redirects stay on the site and contact email is validated separately',async()=>{
  const redirect=socialAuthConfig(env).callbacks.redirect;
  assert.equal(await redirect({url:'https://attacker.example',baseUrl:origin}),origin);
  assert.equal(await redirect({url:'//attacker.example',baseUrl:origin}),origin);
